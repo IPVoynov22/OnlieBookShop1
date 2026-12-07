@@ -1,36 +1,32 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 using OnlineBookShop.Models;
+using OnlineBookShop.Services;
 
 namespace OnlineBookShop.Controllers
 {
     [AllowAnonymous]
     public class AccountController : Controller
     {
-        private readonly BookWorldDbContext _context;
-        private readonly IConfiguration _configuration;
+        private readonly IAuthService _authService;
 
-        public AccountController(BookWorldDbContext context, IConfiguration configuration)
+        public AccountController(IAuthService authService)
         {
-            _context = context;
-            _configuration = configuration;
+            _authService = authService;
         }
 
+        [HttpGet]
         public IActionResult Login()
         {
             return View();
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Login(string email, string password)
         {
-            var customer = await _context.Customers
-                .FirstOrDefaultAsync(c => c.Email == email && c.PasswordHash == password);
+            // Паролата се проверява срещу хеша в базата (PBKDF2) – вж. AuthService
+            var customer = await _authService.AuthenticateAsync(email, password);
 
             if (customer == null)
             {
@@ -38,12 +34,12 @@ namespace OnlineBookShop.Controllers
                 return View();
             }
 
-            var token = GenerateJwtToken(customer);
+            var token = _authService.GenerateJwtToken(customer);
 
             Response.Cookies.Append("JwtToken", token, new CookieOptions
             {
                 HttpOnly = true,
-                Secure = false,
+                Secure = Request.IsHttps,
                 SameSite = SameSiteMode.Strict,
                 Expires = DateTimeOffset.UtcNow.AddHours(2)
             });
@@ -54,71 +50,33 @@ namespace OnlineBookShop.Controllers
         [HttpGet]
         public IActionResult Register()
         {
-            return View();
+            return View(new RegisterViewModel());
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Register(Customer model)
+        public async Task<IActionResult> Register(RegisterViewModel model)
         {
-            if (ModelState.IsValid)
+            if (!ModelState.IsValid)
             {
-                try
-                {
-                    var existingUser = await _context.Customers.FirstOrDefaultAsync(c => c.Email == model.Email);
-                    if (existingUser != null)
-                    {
-                        ModelState.AddModelError("", "A user with this email already exists.");
-                        return View(model);
-                    }
-
-                    
-                    model.Role = "User";
-
-                    _context.Customers.Add(model);
-                    await _context.SaveChangesAsync();
-
-                    return RedirectToAction("Login", "Account");
-                }
-                catch (DbUpdateException)
-                {
-                    ModelState.AddModelError("", "A database error occurred during registration. Please check your input data.");
-                    return View(model);
-                }
+                return View(model);
             }
-            return View(model);
+
+            var result = await _authService.RegisterAsync(model);
+            if (!result.Success)
+            {
+                ModelState.AddModelError("", result.Error ?? "Registration failed.");
+                return View(model);
+            }
+
+            TempData["Success"] = "Registration successful. You can now log in.";
+            return RedirectToAction(nameof(Login));
         }
 
         public IActionResult Logout()
         {
             Response.Cookies.Delete("JwtToken");
             return RedirectToAction("Index", "Home");
-        }
-
-        private string GenerateJwtToken(Customer customer)
-        {
-            var claims = new[]
-            {
-                new Claim(JwtRegisteredClaimNames.Sub, customer.Email),
-                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
-                new Claim(ClaimTypes.Name, customer.Email),
-                new Claim(ClaimTypes.Role, customer.Role ?? "User"),
-                new Claim("CustomerId", customer.CustomerId.ToString()),
-                new Claim("FullName", $"{customer.FirstName} {customer.LastName}")
-            };
-
-            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]));
-            var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-
-            var token = new JwtSecurityToken(
-                issuer: _configuration["Jwt:Issuer"],
-                audience: _configuration["Jwt:Audience"],
-                claims: claims,
-                expires: DateTime.UtcNow.AddHours(2),
-                signingCredentials: creds
-            );
-
-            return new JwtSecurityTokenHandler().WriteToken(token);
         }
     }
 }
