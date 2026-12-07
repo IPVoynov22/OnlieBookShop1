@@ -8,6 +8,11 @@
             <div class="card-body p-4">
                 <h2 class="text-center mb-4 serif-text" style="color: #2B2B2B;">Login</h2>
                 
+                @if (TempData["Success"] != null)
+                {
+                    <div class="alert alert-success small">@TempData["Success"]</div>
+                }
+
                 <form asp-action="Login" method="post">
                     <div asp-validation-summary="All" class="text-danger mb-3 small"></div>
 

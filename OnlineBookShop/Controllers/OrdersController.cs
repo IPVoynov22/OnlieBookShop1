@@ -8,14 +8,14 @@ namespace OnlineBookShop.Controllers
 {
     public class OrdersController : Controller
     {
-        private readonly OrderService _orderService;
-        private readonly BookWorldDbContext _context;
+        private readonly IOrderService _orderService;
+        private readonly IBookService _bookService;
         private const string CartSessionKey = "CartSession";
 
-        public OrdersController(OrderService orderService, BookWorldDbContext context)
+        public OrdersController(IOrderService orderService, IBookService bookService)
         {
             _orderService = orderService;
-            _context = context;
+            _bookService = bookService;
         }
 
         // Помощен метод за четене на количката от Session
@@ -46,7 +46,9 @@ namespace OnlineBookShop.Controllers
         [HttpPost]
         public async Task<IActionResult> AddToCart(int bookId, int quantity = 1)
         {
-            var book = await _context.Books.FindAsync(bookId);
+            if (quantity < 1) quantity = 1;
+
+            var book = await _bookService.GetByIdAsync(bookId);
             if (book == null || book.StockQuantity < quantity)
             {
                 TempData["Error"] = "Book is out of stock or not found.";
@@ -162,7 +164,7 @@ namespace OnlineBookShop.Controllers
         // ==========================================
 
         //  Списък с всички поръчки за админа
-        [Authorize] // Само за оторизирани потребители (администратори)
+        [Authorize(Roles = "Admin")] // Само за администратори
         public async Task<IActionResult> AdminOrders()
         {
             var orders = await _orderService.GetAllOrdersAsync();
@@ -171,7 +173,8 @@ namespace OnlineBookShop.Controllers
 
         //  Одобряване на поръчка
         [HttpPost]
-        [Authorize]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> Approve(int id)
         {
             await _orderService.ApproveOrderAsync(id);
@@ -180,7 +183,8 @@ namespace OnlineBookShop.Controllers
 
         //  Отхвърляне на поръчка (и възстановяване на склада)
         [HttpPost]
-        [Authorize]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> Reject(int id)
         {
             await _orderService.RejectOrderAsync(id);

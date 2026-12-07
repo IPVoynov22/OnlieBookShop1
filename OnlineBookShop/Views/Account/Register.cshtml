@@ -1,4 +1,4 @@
-@model OnlineBookShop.Models.Customer
+@model OnlineBookShop.Models.RegisterViewModel
 
 @{
     ViewData["Title"] = "Register";
@@ -39,8 +39,8 @@
                     </div>
 
                     <div class="mb-3">
-                        <label asp-for="PasswordHash" class="form-label fw-bold">Password</label>
-                        <input asp-for="PasswordHash" type="password" class="form-control" placeholder="Enter password" />
+                        <label asp-for="Password" class="form-label fw-bold">Password</label>
+                        <input asp-for="Password" type="password" class="form-control" placeholder="Enter password" />
                         
                         <div class="form-text text-muted mt-2 p-3 rounded border" style="background-color: #F7F5F0;">
                             <span class="d-block fw-semibold mb-1" style="color: #2B2B2B;">Password requirements:</span>
@@ -52,7 +52,13 @@
                             </ul>
                         </div>
                         
-                        <span asp-validation-for="PasswordHash" class="text-danger small"></span>
+                        <span asp-validation-for="Password" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="ConfirmPassword" class="form-label fw-bold">Confirm Password</label>
+                        <input asp-for="ConfirmPassword" type="password" class="form-control" placeholder="Repeat password" />
+                        <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
                     </div>
 
                     <div class="d-grid mt-4">
@@ -67,3 +73,7 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }
+}

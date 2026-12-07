@@ -17,12 +17,17 @@ namespace OnlineBookShop.Controllers
     public class BooksController : Controller
     {
         private readonly IBookService _bookService;
-        private readonly BookWorldDbContext _context;
+        private readonly ICategoryService _categoryService;
 
-        public BooksController(IBookService bookService, BookWorldDbContext context)
+        public BooksController(IBookService bookService, ICategoryService categoryService)
         {
             _bookService = bookService;
-            _context = context;
+            _categoryService = categoryService;
+        }
+
+        private async Task<SelectList> CategoriesSelectListAsync(object? selected = null)
+        {
+            return new SelectList(await _categoryService.GetAllAsync(), "CategoryId", "CategoryName", selected);
         }
 
         // GET: Books
@@ -36,7 +41,7 @@ namespace OnlineBookShop.Controllers
             ViewData["CurrentCategory"] = category;
             ViewData["CurrentPage"] = pageNumber;
             ViewData["TotalPages"] = totalPages;
-            ViewData["Categories"] = new SelectList(_context.Categories, "CategoryName", "CategoryName", category);
+            ViewData["Categories"] = new SelectList(await _categoryService.GetAllAsync(), "CategoryName", "CategoryName", category);
 
             return View(books);
         }
@@ -83,9 +88,9 @@ namespace OnlineBookShop.Controllers
 
         // GET: Books/Create
         [Authorize(Roles = "Admin")]
-        public IActionResult Create()
+        public async Task<IActionResult> Create()
         {
-            ViewData["CategoryId"] = new SelectList(_context.Categories, "CategoryId", "CategoryName");
+            ViewData["CategoryId"] = await CategoriesSelectListAsync();
             return View();
         }
 
@@ -126,7 +131,7 @@ namespace OnlineBookShop.Controllers
                     else
                     {
                         ModelState.AddModelError("ImageUrl", "Позволени са само файлове с формат .jpg, .jpeg, .png или .webp");
-                        ViewData["CategoryId"] = new SelectList(_context.Categories, "CategoryId", "CategoryName", book.CategoryId);
+                        ViewData["CategoryId"] = await CategoriesSelectListAsync(book.CategoryId);
                         return View(book);
                     }
                 }
@@ -135,7 +140,7 @@ namespace OnlineBookShop.Controllers
                 return RedirectToAction(nameof(Index));
             }
             
-            ViewData["CategoryId"] = new SelectList(_context.Categories, "CategoryId", "CategoryName", book.CategoryId);
+            ViewData["CategoryId"] = await CategoriesSelectListAsync(book.CategoryId);
             return View(book);
         }
 
@@ -148,7 +153,7 @@ namespace OnlineBookShop.Controllers
             var book = await _bookService.GetByIdAsync(id.Value);
             if (book == null) return NotFound();
 
-            ViewData["CategoryId"] = new SelectList(_context.Categories, "CategoryId", "CategoryName", book.CategoryId);
+            ViewData["CategoryId"] = await CategoriesSelectListAsync(book.CategoryId);
             return View(book);
         }
 
@@ -216,7 +221,7 @@ namespace OnlineBookShop.Controllers
                 }
                 return RedirectToAction(nameof(Index));
             }
-            ViewData["CategoryId"] = new SelectList(_context.Categories, "CategoryId", "CategoryName", book.CategoryId);
+            ViewData["CategoryId"] = await CategoriesSelectListAsync(book.CategoryId);
             return View(book);
         }
 

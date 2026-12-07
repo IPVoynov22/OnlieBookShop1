@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+using System.Text.Json.Serialization;
 
 namespace OnlineBookShop.Models;
 
@@ -25,10 +27,20 @@ public partial class Customer
     [StringLength(15, MinimumLength = 6, ErrorMessage = "Phone number must be between 6 and 15 digits.")]
     public string? Phone { get; set; }
     
-    [Required(ErrorMessage = "Password is required.")]
+    // Тук се пази САМО хешът на паролата (PBKDF2), никога чистата парола.
+    // Валидацията на паролата е в RegisterViewModel / NewPassword.
+    [JsonIgnore]
+    public string? PasswordHash { get; set; }
+
+    // Нова парола от админ формите (Create/Edit). НЕ се записва в базата –
+    // сервизът я хешира и записва резултата в PasswordHash.
+    [NotMapped]
+    [JsonIgnore]
+    [DataType(DataType.Password)]
+    [Display(Name = "Password")]
     [StringLength(100, MinimumLength = 8, ErrorMessage = "Password must be at least 8 characters long.")]
     [RegularExpression(@"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$", ErrorMessage = "Password must contain at least one uppercase letter, one lowercase letter, and one number.")]
-    public string? PasswordHash { get; set; }
+    public string? NewPassword { get; set; }
 
     public string? Role { get; set; } = "User";
 

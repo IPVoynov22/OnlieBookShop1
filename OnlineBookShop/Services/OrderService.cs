@@ -7,7 +7,7 @@ using OnlineBookShop.Models;
 
 namespace OnlineBookShop.Services
 {
-    public class OrderService
+    public class OrderService : IOrderService
     {
         private readonly BookWorldDbContext _context;
 
